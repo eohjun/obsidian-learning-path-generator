@@ -1,9 +1,3 @@
-/**
- * OpenAI Provider — 공유 빌더/파서 사용
- *
- * 수정된 버그: temperature가 reasoning 모델에도 전송되던 문제 해결
- */
-
 import {
   LLMMessage,
   LLMGenerateOptions,
@@ -12,7 +6,7 @@ import {
   AI_PROVIDERS,
 } from '../../core/domain';
 import { BaseProvider } from './base-provider';
-import { buildOpenAIBody, getOpenAIHeaders, parseOpenAIResponse } from 'obsidian-llm-shared';
+import { getModelConfig, buildOpenAIBody, getOpenAIHeaders, parseOpenAIResponse } from 'obsidian-llm-shared';
 
 export class OpenAIProvider extends BaseProvider {
   readonly name = 'OpenAI GPT';
@@ -29,12 +23,13 @@ export class OpenAIProvider extends BaseProvider {
     }
 
     try {
-      const body = buildOpenAIBody(messages, this.model, {
+      const model = this.model;
+      const body = buildOpenAIBody(messages, model, {
         maxTokens: options?.maxTokens,
         temperature: options?.temperature,
       });
 
-      if (options?.topP !== undefined) body.top_p = options.topP;
+      if (options?.topP !== undefined && !getModelConfig(model)) body.top_p = options.topP;
       if (options?.stopSequences) body.stop = options.stopSequences;
 
       const json = await this.makeRequest<Record<string, unknown>>({
@@ -45,19 +40,7 @@ export class OpenAIProvider extends BaseProvider {
       });
 
       const result = parseOpenAIResponse(json);
-      if (!result.success) {
-        return { success: false, content: '', error: result.error };
-      }
-
-      return {
-        success: true,
-        content: result.text,
-        usage: {
-          inputTokens: result.usage.inputTokens,
-          outputTokens: result.usage.outputTokens,
-          totalTokens: result.usage.totalTokens,
-        },
-      };
+      return this.toResponse(result, model);
     } catch (error) {
       return this.handleError(error);
     }

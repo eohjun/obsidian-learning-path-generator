@@ -3,6 +3,7 @@
  * Abstract class providing common functionality for all LLM Providers
  */
 
+import { calculateCost, getModelConfig, type LLMCompletionResponse } from 'obsidian-llm-shared';
 import { requestUrl, RequestUrlParam } from 'obsidian';
 import {
   ILLMProvider,
@@ -20,6 +21,7 @@ import {
 
 export abstract class BaseProvider implements ILLMProvider {
   protected apiKey: string = '';
+  protected reasoningEffort?: 'none';
   protected model: string = '';
 
   abstract readonly name: string;
@@ -33,12 +35,28 @@ export abstract class BaseProvider implements ILLMProvider {
     this.apiKey = apiKey;
   }
 
-  setModel(modelId: string): void {
+  setModel(modelId: string, reasoningEffort?: 'none'): void {
+    this.reasoningEffort = reasoningEffort;
     this.model = modelId;
   }
 
   isAvailable(): boolean {
     return !!this.apiKey && this.apiKey.length > 0;
+  }
+
+  protected toResponse(result: LLMCompletionResponse, model: string): LLMResponse {
+    const { inputTokens, outputTokens } = result.usage;
+    const priced = getModelConfig(model)?.provider === this.providerType;
+    return {
+      success: result.success,
+      content: result.text,
+      ...(result.success ? {} : { error: result.error }),
+      usage: {
+        ...result.usage,
+        ...(priced && (inputTokens || outputTokens)
+          ? { cost: calculateCost(model, inputTokens, outputTokens) } : {}),
+      },
+    };
   }
 
   abstract generate(messages: LLMMessage[], options?: LLMGenerateOptions): Promise<LLMResponse>;

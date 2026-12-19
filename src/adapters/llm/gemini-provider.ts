@@ -1,7 +1,3 @@
-/**
- * Gemini Provider — 공유 빌더/파서 사용
- */
-
 import {
   LLMMessage,
   LLMGenerateOptions,
@@ -10,7 +6,7 @@ import {
   AI_PROVIDERS,
 } from '../../core/domain';
 import { BaseProvider } from './base-provider';
-import { buildGeminiBody, parseGeminiResponse, getGeminiGenerateUrl } from 'obsidian-llm-shared';
+import { getModelConfig, buildGeminiBody, parseGeminiResponse, getGeminiHeaders, getGeminiGenerateUrl } from 'obsidian-llm-shared';
 
 export class GeminiProvider extends BaseProvider {
   readonly name = 'Google Gemini';
@@ -27,40 +23,29 @@ export class GeminiProvider extends BaseProvider {
     }
 
     try {
-      const body = buildGeminiBody(messages, this.model, {
+      const model = this.model;
+      const body = buildGeminiBody(messages, model, {
         maxTokens: options?.maxTokens,
         temperature: options?.temperature,
       });
 
       const genConfig = body.generationConfig as Record<string, unknown> | undefined;
       if (genConfig) {
-        if (options?.topP !== undefined) genConfig.topP = options.topP;
+        if (options?.topP !== undefined && !getModelConfig(model)) genConfig.topP = options.topP;
         if (options?.stopSequences) genConfig.stopSequences = options.stopSequences;
       }
 
-      const url = getGeminiGenerateUrl(this.model, this.apiKey, AI_PROVIDERS.gemini.endpoint);
+      const url = getGeminiGenerateUrl(model);
 
       const json = await this.makeRequest<Record<string, unknown>>({
         url,
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getGeminiHeaders(this.apiKey),
         body: JSON.stringify(body),
       });
 
       const result = parseGeminiResponse(json);
-      if (!result.success) {
-        return { success: false, content: '', error: result.error };
-      }
-
-      return {
-        success: true,
-        content: result.text,
-        usage: {
-          inputTokens: result.usage.inputTokens,
-          outputTokens: result.usage.outputTokens,
-          totalTokens: result.usage.totalTokens,
-        },
-      };
+      return this.toResponse(result, model);
     } catch (error) {
       return this.handleError(error);
     }
@@ -69,7 +54,8 @@ export class GeminiProvider extends BaseProvider {
   async testApiKey(apiKey: string): Promise<boolean> {
     try {
       const json = await this.makeRequest<{ models?: unknown[] }>({
-        url: `${AI_PROVIDERS.gemini.endpoint}/models?key=${apiKey}`,
+        url: `${AI_PROVIDERS.gemini.endpoint}/models`,
+        headers: getGeminiHeaders(apiKey),
         method: 'GET',
       });
       return Array.isArray(json?.models);

@@ -1,9 +1,3 @@
-/**
- * Grok Provider — 공유 빌더/파서 사용
- *
- * 추가: Reasoning 모델 지원 (grok-4-1-fast)
- */
-
 import {
   LLMMessage,
   LLMGenerateOptions,
@@ -12,7 +6,7 @@ import {
   AI_PROVIDERS,
 } from '../../core/domain';
 import { BaseProvider } from './base-provider';
-import { buildGrokBody, getGrokHeaders, parseGrokResponse } from 'obsidian-llm-shared';
+import { getModelConfig, buildGrokBody, getGrokHeaders, parseGrokResponse } from 'obsidian-llm-shared';
 
 export class GrokProvider extends BaseProvider {
   readonly name = 'xAI Grok';
@@ -29,12 +23,14 @@ export class GrokProvider extends BaseProvider {
     }
 
     try {
-      const body = buildGrokBody(messages, this.model, {
+      const model = this.model;
+      const body = buildGrokBody(messages, model, {
+        reasoningEffort: this.reasoningEffort,
         maxTokens: options?.maxTokens,
         temperature: options?.temperature,
       });
 
-      if (options?.topP !== undefined) body.top_p = options.topP;
+      if (options?.topP !== undefined && !getModelConfig(model)) body.top_p = options.topP;
       if (options?.stopSequences) body.stop = options.stopSequences;
 
       const json = await this.makeRequest<Record<string, unknown>>({
@@ -45,19 +41,7 @@ export class GrokProvider extends BaseProvider {
       });
 
       const result = parseGrokResponse(json);
-      if (!result.success) {
-        return { success: false, content: '', error: result.error };
-      }
-
-      return {
-        success: true,
-        content: result.text,
-        usage: {
-          inputTokens: result.usage.inputTokens,
-          outputTokens: result.usage.outputTokens,
-          totalTokens: result.usage.totalTokens,
-        },
-      };
+      return this.toResponse(result, model);
     } catch (error) {
       return this.handleError(error);
     }

@@ -5,6 +5,8 @@
  * Semantic search uses embeddings from Vault Embeddings plugin.
  */
 
+import { migrateModelId } from 'obsidian-llm-shared';
+import { migrateSavedModels } from './core/domain/constants/model-configs';
 import { Plugin, WorkspaceLeaf, Notice, TFile, TFolder } from 'obsidian';
 import {
   DependencyAnalyzer,
@@ -176,6 +178,15 @@ export default class LearningPathGeneratorPlugin extends Plugin {
    */
   async loadSettings(): Promise<void> {
     const loadedData = await this.loadData();
+    let changed = migrateSavedModels(loadedData?.ai);
+    if (loadedData?.claudeModel) {
+      const model = migrateModelId('claude', loadedData.claudeModel);
+      if (model !== loadedData.claudeModel) {
+        loadedData.claudeModel = model;
+        changed = true;
+      }
+    }
+    if (changed) await this.saveData(loadedData);
     this.settings = this.mergeSettings(DEFAULT_SETTINGS, loadedData);
   }
 
@@ -184,15 +195,19 @@ export default class LearningPathGeneratorPlugin extends Plugin {
    */
   private mergeSettings(defaults: LearningPathSettings, loaded: any): LearningPathSettings {
     loaded ??= {};
-
+    // Keep unrelated data without re-saving a second, stale copy of the Claude key.
+    const { claudeApiKey, claudeModel, useLLMAnalysis, ...other } = loaded;
     return {
+      ...other,
       ai: {
-        provider: loaded.ai?.provider ?? (loaded.claudeModel ? 'claude' : defaults.ai.provider),
-        apiKeys: { ...(loaded.ai?.apiKeys ?? (loaded.claudeApiKey ? { claude: loaded.claudeApiKey } : defaults.ai.apiKeys)) },
-        models: { ...(loaded.ai?.models ?? (loaded.claudeModel ? { claude: loaded.claudeModel } : defaults.ai.models)) },
-        enabled: loaded.ai?.enabled ?? (loaded.useLLMAnalysis ?? defaults.ai.enabled),
+        ...loaded.ai,
+        provider: loaded.ai?.provider ?? (claudeModel ? 'claude' : defaults.ai.provider),
+        apiKeys: { ...(claudeApiKey ? { claude: claudeApiKey } : defaults.ai.apiKeys), ...loaded.ai?.apiKeys },
+        models: { ...(claudeModel ? { claude: claudeModel } : defaults.ai.models), ...loaded.ai?.models },
+        enabled: loaded.ai?.enabled ?? useLLMAnalysis ?? defaults.ai.enabled,
       },
       embedding: {
+        ...loaded.embedding,
         openaiApiKey: loaded.embedding?.openaiApiKey ?? defaults.embedding.openaiApiKey,
       },
       storagePath: loaded.storagePath ?? defaults.storagePath,
@@ -309,6 +324,7 @@ export default class LearningPathGeneratorPlugin extends Plugin {
       provider: this.settings.ai.provider,
       apiKeys: this.settings.ai.apiKeys,
       models: this.settings.ai.models,
+      grokReasoningEffort: this.settings.ai.grokReasoningEffort,
       enabled: this.settings.ai.enabled,
     });
 
@@ -396,6 +412,7 @@ export default class LearningPathGeneratorPlugin extends Plugin {
       provider: this.settings.ai.provider,
       apiKeys: this.settings.ai.apiKeys,
       models: this.settings.ai.models,
+      grokReasoningEffort: this.settings.ai.grokReasoningEffort,
       enabled: this.settings.ai.enabled,
     });
 

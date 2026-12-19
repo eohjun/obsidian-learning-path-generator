@@ -10,6 +10,7 @@ export interface LearningPathSettings {
   ai: {
     provider: AIProviderType;
     apiKeys: Partial<Record<AIProviderType, string>>;
+    grokReasoningEffort?: 'none';
     models: Partial<Record<AIProviderType, string>>;
     enabled: boolean;
   };

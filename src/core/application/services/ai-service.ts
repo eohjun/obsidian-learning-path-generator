@@ -20,6 +20,7 @@ import { resolveModel } from '../../domain/constants/model-configs';
 export interface AISettings {
   provider: AIProviderType;
   apiKeys: Partial<Record<AIProviderType, string>>;
+  grokReasoningEffort?: 'none';
   models: Partial<Record<AIProviderType, string>>;
   enabled: boolean;
 }
@@ -39,7 +40,10 @@ export class AIService {
 
   private configureProvider(type: AIProviderType, provider: ILLMProvider): void {
     provider.setApiKey(this.settings.apiKeys[type] ?? '');
-    provider.setModel(resolveModel(type, this.settings.models[type]));
+    provider.setModel(
+      resolveModel(type, this.settings.models[type]),
+      type === 'grok' ? this.settings.grokReasoningEffort : undefined,
+    );
   }
 
   getProvider(type: AIProviderType): ILLMProvider | undefined {

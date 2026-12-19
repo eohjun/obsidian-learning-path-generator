@@ -2,7 +2,7 @@ import { type App, TFile, requestUrl } from 'obsidian';
 import { NoteRepository } from '../../../src/adapters/repositories/note-repository';
 import { AIService } from '../../../src/core/application/services/ai-service';
 import { GrokProvider } from '../../../src/adapters/llm/grok-provider';
-import { AI_PROVIDERS } from '../../../src/core/domain/constants/model-configs';
+import { AI_PROVIDERS, migrateSavedModels } from '../../../src/core/domain/constants/model-configs';
 
 jest.mock('obsidian', () => ({
   TFile: class {},
@@ -33,12 +33,16 @@ test('one backlink scan preserves external sources, order and per-call freshness
   expect(scans).toBe(2);
 });
 
-test('stale Grok selection falls back, and clearing the key stops generation', async () => {
+test('Grok non-reasoning survives reload, and clearing the key stops generation', async () => {
   const settings = {
-    provider: 'grok' as const, models: { grok: 'retired' },
+    provider: 'grok' as const, models: { grok: 'grok-4-1-fast-non-reasoning', openai: 'custom/id' },
     apiKeys: { grok: 'fixture' }, enabled: true,
   };
-  const service = new AIService(settings);
+  expect(migrateSavedModels(settings)).toBe(true);
+  const reloaded = JSON.parse(JSON.stringify(settings));
+  expect(migrateSavedModels(reloaded)).toBe(false);
+  expect(reloaded.models.openai).toBe('custom/id');
+  const service = new AIService(reloaded);
   service.registerProvider('grok', new GrokProvider());
   const send = jest.mocked(requestUrl);
   send.mockResolvedValue({
@@ -48,6 +52,7 @@ test('stale Grok selection falls back, and clearing the key stops generation', a
   expect((await service.simpleGenerate('hello')).content).toBe('ok');
   const request = send.mock.calls[0][0];
   expect(typeof request === 'object' && JSON.parse(String(request.body)).model).toBe(AI_PROVIDERS.grok.defaultModel);
+  expect(typeof request === 'object' && JSON.parse(String(request.body)).reasoning_effort).toBe('none');
   service.updateSettings({ ...settings, enabled: false });
   expect((await service.simpleGenerate('hello')).success).toBe(false);
   expect((await service.analyzeDependencies('hello', [])).success).toBe(false);
@@ -55,4 +60,20 @@ test('stale Grok selection falls back, and clearing the key stops generation', a
   expect(service.isAvailable()).toBe(false);
   expect((await service.simpleGenerate('hello')).success).toBe(false);
   expect(send).toHaveBeenCalledTimes(1);
+});
+
+test('refused completion fails with metered usage and no partial text', async () => {
+  const provider = new GrokProvider();
+  provider.setApiKey('fixture');
+  jest.mocked(requestUrl).mockResolvedValueOnce({
+    json: {
+      choices: [{ message: { refusal: 'blocked', content: 'partial' } }],
+      usage: { prompt_tokens: 200000, completion_tokens: 1 },
+    },
+    status: 200, text: '', headers: {}, arrayBuffer: new ArrayBuffer(0),
+  });
+  const result = await provider.simpleGenerate('hello');
+  expect(result.success).toBe(false);
+  expect(result.content).toBe('');
+  expect(result.usage?.cost).toBe(0.500005);
 });

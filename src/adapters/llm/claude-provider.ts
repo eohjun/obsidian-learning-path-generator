@@ -1,10 +1,3 @@
-/**
- * Claude Provider — 공유 빌더/파서 사용
- *
- * 추가: Extended thinking 지원 (Opus 4.6, Sonnet 4.6)
- * 수정: Thinking 블록 필터링, thinking 시 temperature 자동 차단
- */
-
 import {
   LLMMessage,
   LLMGenerateOptions,
@@ -13,7 +6,7 @@ import {
   AI_PROVIDERS,
 } from '../../core/domain';
 import { BaseProvider } from './base-provider';
-import { buildAnthropicBody, getAnthropicHeaders, parseAnthropicResponse } from 'obsidian-llm-shared';
+import { getModelConfig, buildAnthropicBody, getAnthropicHeaders, parseAnthropicResponse } from 'obsidian-llm-shared';
 
 export class ClaudeProvider extends BaseProvider {
   readonly name = 'Anthropic Claude';
@@ -30,12 +23,13 @@ export class ClaudeProvider extends BaseProvider {
     }
 
     try {
-      const body = buildAnthropicBody(messages, this.model, {
+      const model = this.model;
+      const body = buildAnthropicBody(messages, model, {
         maxTokens: options?.maxTokens,
         temperature: options?.temperature,
       });
 
-      if (options?.topP !== undefined) body.top_p = options.topP;
+      if (options?.topP !== undefined && !getModelConfig(model)) body.top_p = options.topP;
       if (options?.stopSequences) body.stop_sequences = options.stopSequences;
 
       const json = await this.makeRequest<Record<string, unknown>>({
@@ -46,19 +40,7 @@ export class ClaudeProvider extends BaseProvider {
       });
 
       const result = parseAnthropicResponse(json);
-      if (!result.success) {
-        return { success: false, content: '', error: result.error };
-      }
-
-      return {
-        success: true,
-        content: result.text,
-        usage: {
-          inputTokens: result.usage.inputTokens,
-          outputTokens: result.usage.outputTokens,
-          totalTokens: result.usage.totalTokens,
-        },
-      };
+      return this.toResponse(result, model);
     } catch (error) {
       return this.handleError(error);
     }

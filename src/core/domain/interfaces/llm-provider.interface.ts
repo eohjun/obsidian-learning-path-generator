@@ -96,7 +96,7 @@ export interface ILLMProvider {
   readonly modelId: string;
 
   setApiKey(apiKey: string): void;
-  setModel(modelId: string): void;
+  setModel(modelId: string, reasoningEffort?: 'none'): void;
   generate(messages: LLMMessage[], options?: LLMGenerateOptions): Promise<LLMResponse>;
   simpleGenerate(userPrompt: string, systemPrompt?: string, options?: LLMGenerateOptions): Promise<LLMResponse>;
   isAvailable(): boolean;
