@@ -122,9 +122,10 @@ export class NoteRepository implements INoteRepository {
       console.log(`[NoteRepository] After excludeFolders filter: ${files.length} (excluded ${beforeCount - files.length})`);
     }
 
+    const backlinks = this.indexBacklinks(files);
     const notes: NoteData[] = [];
     for (const file of files) {
-      const noteData = await this.fileToNoteData(file);
+      const noteData = await this.fileToNoteData(file, backlinks.get(file.path) ?? []);
       if (noteData) {
         notes.push(noteData);
       }
@@ -174,7 +175,7 @@ export class NoteRepository implements INoteRepository {
   /**
    * Convert TFile to NoteData
    */
-  private async fileToNoteData(file: TFile): Promise<NoteData | null> {
+  private async fileToNoteData(file: TFile, backlinks?: string[]): Promise<NoteData | null> {
     try {
       const content = await this.app.vault.read(file);
       const cache = this.app.metadataCache.getFileCache(file);
@@ -187,7 +188,7 @@ export class NoteRepository implements INoteRepository {
         metadata: {
           tags: this.extractTags(cache),
           links: this.extractLinks(cache),
-          backlinks: this.extractBacklinks(file),
+          backlinks: backlinks ?? this.extractBacklinks(file),
           frontmatter: cache?.frontmatter ?? {},
         },
       };
@@ -220,6 +221,21 @@ export class NoteRepository implements INoteRepository {
         return basename.replace(/\.md$/, '');
       })
       .filter((name, index, arr) => arr.indexOf(name) === index); // Remove duplicates
+  }
+
+  // Include sources outside the selected folder, preserving their vault order.
+  private indexBacklinks(files: TFile[]): Map<string, string[]> {
+    const index = new Map<string, string[]>();
+    if (!files.length) return index;
+    for (const file of files) index.set(file.path, []);
+    for (const [sourcePath, links] of Object.entries(this.app.metadataCache.resolvedLinks)) {
+      const source = this.app.vault.getAbstractFileByPath(sourcePath);
+      if (!(source instanceof TFile)) continue;
+      for (const [target, count] of Object.entries(links)) {
+        if (count) index.get(target)?.push(source.basename);
+      }
+    }
+    return index;
   }
 
   /**

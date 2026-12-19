@@ -137,7 +137,7 @@ describe('DependencyRelation', () => {
 
     it('should convert to display string', () => {
       const relation = DependencyRelation.prerequisite('note-a', 'note-b');
-      expect(relation.toDisplayString()).toBe('note-a → note-b (선행)');
+      expect(relation.toDisplayString()).toBe('note-a → note-b (Prerequisite)');
     });
   });
 });

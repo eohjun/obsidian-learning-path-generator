@@ -9,13 +9,13 @@ import {
   LLMGenerateOptions,
   LLMResponse,
   AIProviderType,
-  AI_PROVIDERS,
   DependencyAnalysisResult,
   KnowledgeGapAnalysisResult,
   LearningPathAnalysisResult,
   ConceptExtractionResult,
   DependencyRelation,
 } from '../../domain';
+import { resolveModel } from '../../domain/constants/model-configs';
 
 export interface AISettings {
   provider: AIProviderType;
@@ -34,16 +34,12 @@ export class AIService {
 
   registerProvider(type: AIProviderType, provider: ILLMProvider): void {
     this.providers.set(type, provider);
+    this.configureProvider(type, provider);
+  }
 
-    // Apply settings to provider
-    const apiKey = this.settings.apiKeys[type];
-    if (apiKey) {
-      provider.setApiKey(apiKey);
-    }
-
-    const providerConfig = AI_PROVIDERS[type as keyof typeof AI_PROVIDERS];
-    const model = this.settings.models[type] || providerConfig.defaultModel;
-    provider.setModel(model);
+  private configureProvider(type: AIProviderType, provider: ILLMProvider): void {
+    provider.setApiKey(this.settings.apiKeys[type] ?? '');
+    provider.setModel(resolveModel(type, this.settings.models[type]));
   }
 
   getProvider(type: AIProviderType): ILLMProvider | undefined {
@@ -59,14 +55,7 @@ export class AIService {
 
     // Update all registered providers
     for (const [type, provider] of this.providers) {
-      const apiKey = this.settings.apiKeys[type];
-      if (apiKey) {
-        provider.setApiKey(apiKey);
-      }
-
-      const providerConfig = AI_PROVIDERS[type as keyof typeof AI_PROVIDERS];
-      const model = this.settings.models[type] || providerConfig.defaultModel;
-      provider.setModel(model);
+      this.configureProvider(type, provider);
     }
   }
 
@@ -85,6 +74,9 @@ export class AIService {
     const provider = this.getCurrentProvider();
     if (!provider) {
       return { success: false, content: '', error: 'No provider selected.' };
+    }
+    if (!this.settings.enabled) {
+      return { success: false, content: '', error: 'AI analysis disabled.' };
     }
     if (!provider.isAvailable()) {
       return { success: false, content: '', error: 'API key not configured.' };
@@ -120,7 +112,7 @@ export class AIService {
     linkedNoteContents: string[]
   ): Promise<LLMResponse<DependencyAnalysisResult>> {
     const provider = this.getCurrentProvider();
-    if (!provider || !provider.isAvailable()) {
+    if (!this.settings.enabled || !provider || !provider.isAvailable()) {
       return { success: false, error: 'Provider not available.' };
     }
     return provider.analyzeDependencies(noteContent, linkedNoteContents);
@@ -131,7 +123,7 @@ export class AIService {
     existingConcepts: string[]
   ): Promise<LLMResponse<KnowledgeGapAnalysisResult>> {
     const provider = this.getCurrentProvider();
-    if (!provider || !provider.isAvailable()) {
+    if (!this.settings.enabled || !provider || !provider.isAvailable()) {
       return { success: false, error: 'Provider not available.' };
     }
     return provider.identifyKnowledgeGaps(pathDescription, existingConcepts);
@@ -142,7 +134,7 @@ export class AIService {
     currentDependencies: DependencyRelation[]
   ): Promise<LLMResponse<string[]>> {
     const provider = this.getCurrentProvider();
-    if (!provider || !provider.isAvailable()) {
+    if (!this.settings.enabled || !provider || !provider.isAvailable()) {
       return { success: false, error: 'Provider not available.' };
     }
     return provider.suggestLearningOrder(concepts, currentDependencies);
@@ -153,7 +145,7 @@ export class AIService {
     relatedNotes: Array<{ title: string; content: string }>
   ): Promise<LLMResponse<LearningPathAnalysisResult>> {
     const provider = this.getCurrentProvider();
-    if (!provider || !provider.isAvailable()) {
+    if (!this.settings.enabled || !provider || !provider.isAvailable()) {
       return { success: false, error: 'Provider not available.' };
     }
     return provider.analyzeNotesForLearningPath(goalNote, relatedNotes);
@@ -163,7 +155,7 @@ export class AIService {
     goalNote: { title: string; content: string }
   ): Promise<LLMResponse<ConceptExtractionResult>> {
     const provider = this.getCurrentProvider();
-    if (!provider || !provider.isAvailable()) {
+    if (!this.settings.enabled || !provider || !provider.isAvailable()) {
       return { success: false, error: 'Provider not available.' };
     }
     return provider.extractPrerequisiteConcepts(goalNote);

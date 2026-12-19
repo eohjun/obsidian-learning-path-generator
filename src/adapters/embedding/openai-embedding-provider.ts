@@ -6,9 +6,10 @@
  */
 
 import { requestUrl } from 'obsidian';
+import { AI_PROVIDERS, getOpenAIHeaders } from 'obsidian-llm-shared';
 import type { IEmbeddingProvider } from '../../core/domain';
 
-const OPENAI_EMBEDDING_URL = 'https://api.openai.com/v1/embeddings';
+const OPENAI_EMBEDDING_URL = `${AI_PROVIDERS.openai.endpoint}/embeddings`;
 const DEFAULT_MODEL = 'text-embedding-3-small';
 const DEFAULT_DIMENSIONS = 1536;
 
@@ -54,10 +55,7 @@ export class OpenAIEmbeddingProvider implements IEmbeddingProvider {
       const response = await requestUrl({
         url: OPENAI_EMBEDDING_URL,
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${this.apiKey}`,
-          'Content-Type': 'application/json',
-        },
+        headers: getOpenAIHeaders(this.apiKey),
         body: JSON.stringify({
           model: this.model,
           input: cleanedText,
@@ -120,10 +118,7 @@ export class OpenAIEmbeddingProvider implements IEmbeddingProvider {
       const response = await requestUrl({
         url: OPENAI_EMBEDDING_URL,
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${this.apiKey}`,
-          'Content-Type': 'application/json',
-        },
+        headers: getOpenAIHeaders(this.apiKey),
         body: JSON.stringify({
           model: this.model,
           input: textsToEmbed,

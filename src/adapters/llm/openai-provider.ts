@@ -12,7 +12,7 @@ import {
   AI_PROVIDERS,
 } from '../../core/domain';
 import { BaseProvider } from './base-provider';
-import { buildOpenAIBody, parseOpenAIResponse } from 'obsidian-llm-shared';
+import { buildOpenAIBody, getOpenAIHeaders, parseOpenAIResponse } from 'obsidian-llm-shared';
 
 export class OpenAIProvider extends BaseProvider {
   readonly name = 'OpenAI GPT';
@@ -40,7 +40,7 @@ export class OpenAIProvider extends BaseProvider {
       const json = await this.makeRequest<Record<string, unknown>>({
         url: `${AI_PROVIDERS.openai.endpoint}/chat/completions`,
         method: 'POST',
-        headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
+        headers: getOpenAIHeaders(this.apiKey),
         body: JSON.stringify(body),
       });
 
@@ -68,7 +68,7 @@ export class OpenAIProvider extends BaseProvider {
       const json = await this.makeRequest<{ data?: unknown[] }>({
         url: `${AI_PROVIDERS.openai.endpoint}/models`,
         method: 'GET',
-        headers: { Authorization: `Bearer ${apiKey}` },
+        headers: getOpenAIHeaders(apiKey),
       });
       return Array.isArray(json?.data);
     } catch {

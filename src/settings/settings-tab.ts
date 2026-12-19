@@ -3,6 +3,7 @@
  * Plugin settings tab UI
  */
 
+import { resolveModel } from '../core/domain/constants/model-configs';
 import { App, PluginSettingTab, Setting, Notice, DropdownComponent } from 'obsidian';
 import type LearningPathGeneratorPlugin from '../main';
 import {
@@ -259,8 +260,7 @@ export class LearningPathSettingTab extends PluginSettingTab {
         this.modelDropdown = dropdown;
         this.populateModelDropdown(dropdown, currentProvider);
         dropdown.setValue(
-          this.plugin.settings.ai.models[currentProvider] ??
-            currentProviderConfig.defaultModel
+          resolveModel(currentProvider, this.plugin.settings.ai.models[currentProvider])
         );
         dropdown.onChange(async (value) => {
           this.plugin.settings.ai.models[currentProvider] = value;

@@ -12,7 +12,7 @@ import {
   AI_PROVIDERS,
 } from '../../core/domain';
 import { BaseProvider } from './base-provider';
-import { buildGrokBody, parseGrokResponse } from 'obsidian-llm-shared';
+import { buildGrokBody, getGrokHeaders, parseGrokResponse } from 'obsidian-llm-shared';
 
 export class GrokProvider extends BaseProvider {
   readonly name = 'xAI Grok';
@@ -40,7 +40,7 @@ export class GrokProvider extends BaseProvider {
       const json = await this.makeRequest<Record<string, unknown>>({
         url: `${AI_PROVIDERS.grok.endpoint}/chat/completions`,
         method: 'POST',
-        headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
+        headers: getGrokHeaders(this.apiKey),
         body: JSON.stringify(body),
       });
 
@@ -68,7 +68,7 @@ export class GrokProvider extends BaseProvider {
       const json = await this.makeRequest<{ data?: unknown[] }>({
         url: `${AI_PROVIDERS.grok.endpoint}/models`,
         method: 'GET',
-        headers: { Authorization: `Bearer ${apiKey}` },
+        headers: getGrokHeaders(apiKey),
       });
       return Array.isArray(json?.data);
     } catch {

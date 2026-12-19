@@ -108,9 +108,9 @@ describe('MasteryLevel', () => {
     });
 
     it('should serialize to display label', () => {
-      expect(MasteryLevel.notStarted().toDisplayLabel()).toBe('미학습');
-      expect(MasteryLevel.inProgress().toDisplayLabel()).toBe('학습중');
-      expect(MasteryLevel.completed().toDisplayLabel()).toBe('완료');
+      expect(MasteryLevel.notStarted().toDisplayLabel()).toBe('Not Started');
+      expect(MasteryLevel.inProgress().toDisplayLabel()).toBe('In Progress');
+      expect(MasteryLevel.completed().toDisplayLabel()).toBe('Completed');
     });
 
     it('should serialize to icon', () => {

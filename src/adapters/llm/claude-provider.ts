@@ -13,7 +13,7 @@ import {
   AI_PROVIDERS,
 } from '../../core/domain';
 import { BaseProvider } from './base-provider';
-import { buildAnthropicBody, parseAnthropicResponse } from 'obsidian-llm-shared';
+import { buildAnthropicBody, getAnthropicHeaders, parseAnthropicResponse } from 'obsidian-llm-shared';
 
 export class ClaudeProvider extends BaseProvider {
   readonly name = 'Anthropic Claude';
@@ -41,11 +41,7 @@ export class ClaudeProvider extends BaseProvider {
       const json = await this.makeRequest<Record<string, unknown>>({
         url: `${AI_PROVIDERS.claude.endpoint}/messages`,
         method: 'POST',
-        headers: {
-          'x-api-key': this.apiKey,
-          'anthropic-version': '2023-06-01',
-          'Content-Type': 'application/json',
-        },
+        headers: getAnthropicHeaders(this.apiKey),
         body: JSON.stringify(body),
       });
 
@@ -73,10 +69,7 @@ export class ClaudeProvider extends BaseProvider {
       const json = await this.makeRequest<{ data?: unknown[] }>({
         url: `${AI_PROVIDERS.claude.endpoint}/models`,
         method: 'GET',
-        headers: {
-          'x-api-key': apiKey,
-          'anthropic-version': '2023-06-01',
-        },
+        headers: getAnthropicHeaders(apiKey),
       });
       return Array.isArray(json?.data);
     } catch {

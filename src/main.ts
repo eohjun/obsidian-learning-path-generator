@@ -45,7 +45,7 @@ import {
 import { generateNoteId } from './core/domain/utils/note-id';
 
 export default class LearningPathGeneratorPlugin extends Plugin {
-  settings!: LearningPathSettings;
+  declare settings: LearningPathSettings;
 
   private noteRepository!: NoteRepository;
   private pathRepository!: PathRepository;
@@ -183,13 +183,13 @@ export default class LearningPathGeneratorPlugin extends Plugin {
    * Merge settings (merge existing settings with defaults)
    */
   private mergeSettings(defaults: LearningPathSettings, loaded: any): LearningPathSettings {
-    if (!loaded) return { ...defaults };
+    loaded ??= {};
 
     return {
       ai: {
         provider: loaded.ai?.provider ?? (loaded.claudeModel ? 'claude' : defaults.ai.provider),
-        apiKeys: loaded.ai?.apiKeys ?? (loaded.claudeApiKey ? { claude: loaded.claudeApiKey } : defaults.ai.apiKeys),
-        models: loaded.ai?.models ?? (loaded.claudeModel ? { claude: loaded.claudeModel } : defaults.ai.models),
+        apiKeys: { ...(loaded.ai?.apiKeys ?? (loaded.claudeApiKey ? { claude: loaded.claudeApiKey } : defaults.ai.apiKeys)) },
+        models: { ...(loaded.ai?.models ?? (loaded.claudeModel ? { claude: loaded.claudeModel } : defaults.ai.models)) },
         enabled: loaded.ai?.enabled ?? (loaded.useLLMAnalysis ?? defaults.ai.enabled),
       },
       embedding: {
